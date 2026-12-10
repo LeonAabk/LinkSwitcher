@@ -1,0 +1,69 @@
+name: Publiser til GitHub Pages
+
+# Kjører ved push til main, for hånd, eller når «Sjekk lenker» ser at lenkene er endret.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      # Valgfritt: sett disse under Settings → Secrets and variables → Actions → Variables.
+      # Ellers brukes verdiene i public/config.js.
+      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      SUPABASE_KEY: ${{ vars.SUPABASE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Tester
+        run: npm test
+
+      - name: Bygg
+        run: npm run build
+
+      - name: Skriv innstillinger
+        run: node scripts/skriv-config.mjs dist/config.js
+
+      - name: Sett opp Pages
+        id: pages
+        uses: actions/configure-pages@v5
+
+      # Reservekopien gjør at lenkene virker selv om Supabase er nede.
+      # Feiler Supabase nå, beholdes kopien som allerede ligger ute.
+      - name: Lag reservekopi av lenkene
+        run: |
+          node scripts/eksporter-lenker.mjs dist/links.json \
+            || curl -fsS "${{ steps.pages.outputs.base_url }}/links.json" -o dist/links.json \
+            || echo "[]" > dist/links.json
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

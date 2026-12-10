@@ -1,0 +1,54 @@
+name: Sjekk lenker
+
+# Hver time:
+# 1. Henter lenkene fra Supabase. Det holder også et gratisprosjekt aktivt, så det ikke settes på pause.
+# 2. Er lenkene endret siden forrige publisering, publiseres siden på nytt med fersk reservekopi.
+# 3. Feiler Supabase eller siden, blir kjøringen rød og GitHub sender e-post.
+#
+# Er ikke Supabase satt opp ennå, hopper sjekken over alt.
+
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+  pages: read
+
+jobs:
+  sjekk:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      SUPABASE_KEY: ${{ vars.SUPABASE_KEY }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Er Supabase satt opp?
+        id: oppsett
+        run: |
+          node -e "import('./scripts/les-config.mjs').then(m => { const c = m.hentInnstillinger(); process.stdout.write('klar=' + (c.supabaseUrl && c.supabaseKey ? 'ja' : 'nei') + '\n'); })" >> "$GITHUB_OUTPUT"
+
+      - name: Hent lenker fra Supabase
+        if: steps.oppsett.outputs.klar == 'ja'
+        run: node scripts/eksporter-lenker.mjs fersk.json
+
+      - name: Sammenlign med publisert reservekopi
+        if: steps.oppsett.outputs.klar == 'ja'
+        run: |
+          SIDE=$(gh api "repos/${{ github.repository }}/pages" --jq .html_url | sed 's:/*$::')
+          echo "Siden: $SIDE"
+          curl -fsS --retry 3 --retry-delay 10 "$SIDE/r.html" -o /dev/null
+          if curl -fsS --retry 3 --retry-delay 10 "$SIDE/links.json" -o publisert.json && cmp -s fersk.json publisert.json; then
+            echo "Lenkene er uendret."
+          else
+            echo "Lenkene er endret. Publiserer på nytt."
+            gh workflow run deploy.yml --ref "${{ github.event.repository.default_branch }}"
+          fi
