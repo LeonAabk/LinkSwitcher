@@ -4,5 +4,5 @@ dist/
 .DS_Store
 .env*
 
-# Reservekopien lages ved hver publisering og skal ikke ligge i git
+# The backup copy is created on every deploy and should not be in git
 public/links.json

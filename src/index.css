@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Fargene ligger som variabler, slik at lys og mørk modus deler samme klasser. */
+/* Colours are variables, so light and dark mode share the same classes. */
 @theme {
   --color-page: var(--page);
   --color-surface: var(--surface);

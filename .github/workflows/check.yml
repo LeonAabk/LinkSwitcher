@@ -1,0 +1,54 @@
+name: Check links
+
+# Every hour:
+# 1. Fetches the links from Supabase. This also keeps a free project active, so it is not paused.
+# 2. If the links have changed since the last deploy, the site is deployed again with a fresh backup copy.
+# 3. If Supabase or the site fails, the run turns red and GitHub sends an email.
+#
+# If Supabase is not set up yet, everything is skipped.
+
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+  pages: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      SUPABASE_KEY: ${{ vars.SUPABASE_KEY }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Is Supabase set up?
+        id: setup
+        run: |
+          node -e "import('./scripts/read-config.mjs').then(m => { const c = m.getSettings(); process.stdout.write('ready=' + (c.supabaseUrl && c.supabaseKey ? 'yes' : 'no') + '\n'); })" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch links from Supabase
+        if: steps.setup.outputs.ready == 'yes'
+        run: node scripts/export-links.mjs fresh.json
+
+      - name: Compare with the published backup copy
+        if: steps.setup.outputs.ready == 'yes'
+        run: |
+          SITE=$(gh api "repos/${{ github.repository }}/pages" --jq .html_url | sed 's:/*$::')
+          echo "Site: $SITE"
+          curl -fsS --retry 3 --retry-delay 10 "$SITE/r.html" -o /dev/null
+          if curl -fsS --retry 3 --retry-delay 10 "$SITE/links.json" -o published.json && cmp -s fresh.json published.json; then
+            echo "The links are unchanged."
+          else
+            echo "The links have changed. Deploying again."
+            gh workflow run deploy.yml --ref "${{ github.event.repository.default_branch }}"
+          fi

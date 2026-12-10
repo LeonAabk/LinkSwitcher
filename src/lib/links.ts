@@ -5,7 +5,7 @@ export interface Link {
   created_at?: string;
 }
 
-// Gjør fritekst om til en gyldig lenke-ID: små bokstaver, tall, - og _.
+// Turns free text into a valid link ID: lowercase letters, digits, - and _.
 export function toId(input: string): string {
   return input
     .trim()
@@ -18,14 +18,14 @@ export function toId(input: string): string {
     .replace(/^[-_]+/, '');
 }
 
-// Legger til https:// hvis adressen mangler protokoll.
+// Adds https:// if the address has no protocol.
 export function toUrl(input: string): string {
   const url = input.trim();
   if (!url) return '';
   return /^https?:\/\//i.test(url) ? url : `https://${url}`;
 }
 
-// Lesbart navn fra en ID: «kafe-hansen» blir «Kafe hansen».
+// Readable name from an ID: “corner-cafe” becomes “Corner cafe”.
 export function displayName(id: string): string {
   const words = id.replace(/[-_]+/g, ' ').trim();
   return words.charAt(0).toUpperCase() + words.slice(1);
@@ -35,7 +35,7 @@ export function shortUrl(url: string): string {
   return url.replace(/^https?:\/\/(www\.)?/, '');
 }
 
-// Den faste adressen som ligger på brikken eller i QR-koden.
+// The fixed address stored on the tag or in the QR code.
 export function publicUrl(id: string): string {
   const path = window.location.pathname;
   const dir = path.substring(0, path.lastIndexOf('/') + 1);

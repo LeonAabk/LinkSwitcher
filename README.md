@@ -1,72 +1,77 @@
 # LinkSwitcher
 
-Faste lenker for NFC-brikker og QR-koder. Lenken som er trykt eller skrevet til brikken endres aldri, men du kan bytte hvor den sender folk når som helst.
+English | [Norsk](README.no.md)
 
-*Fixed links for NFC tags and QR codes: change where they point at any time, without reprinting. Free hosting on GitHub Pages and Supabase. The interface is in Norwegian.*
+Fixed links for NFC tags and QR codes. The link that is printed or written to the tag never changes, but you can change where it sends people at any time.
 
-![Kontrollpanelet i LinkSwitcher](docs/skjermbilde.png)
+![The LinkSwitcher control panel](docs/screenshot.png)
 
-## Hva den gjør
+## What it does
 
-- **Videresending:** `r.html?id=meny` sender videre til adressen du har valgt for `meny`.
-- **Virker selv om databasen er nede:** Ved hver publisering lagres en reservekopi av lenkene (`links.json`) sammen med siden. Svarer ikke Supabase innen 1,5 sekunder, brukes kopien.
-- **QR-koder:** Last ned som PNG eller SVG (best til trykk).
-- **Fyll inn:** Knapper som fyller inn starten på vanlige adresser, for eksempel Google-anmeldelser eller Instagram. Du velger selv hvilke i `config.js`.
-- **Telling av trykk:** Hver gang noen skanner eller trykker, telles det.
-- **Bare du kan endre:** Alle kan lese lenkene og telle et trykk, men bare innloggede admin-brukere kan opprette, endre og slette.
+- **Redirects:** `r.html?id=menu` sends people to the address you have chosen for `menu`.
+- **Works even if the database is down:** Every deploy saves a backup copy of the links (`links.json`) with the site. If Supabase does not answer within 1.5 seconds, the copy is used.
+- **QR codes:** Download as PNG or SVG (best for printing).
+- **Fill-in buttons:** Buttons that fill in the start of common addresses, such as Google reviews or Instagram. You choose which ones in `config.js`.
+- **Click counting:** Every scan or tap is counted.
+- **English or Norwegian:** Set `language` in `config.js`.
+- **Only you can make changes:** Everyone can read the links and count a click, but only logged-in admin users can create, edit and delete.
 
-## Kom i gang
+## Getting started
 
-Du trenger en gratis konto på [GitHub](https://github.com) og [Supabase](https://supabase.com).
+You need a free account on [GitHub](https://github.com) and [Supabase](https://supabase.com).
 
-### 1. Lag databasen
+### 1. Create the database
 
-1. Lag et nytt prosjekt på supabase.com.
-2. Åpne **SQL Editor**, lim inn innholdet i [`supabase/oppsett.sql`](supabase/oppsett.sql) og kjør det.
-3. Gå til **Authentication → Users → Add user** og opprett brukeren din.
-4. Bytt ut `DIN-EPOST-HER` i steg 6 i SQL-filen med e-posten din, og kjør bare den delen. Da blir brukeren admin.
-5. Anbefalt: slå av **Allow new users to sign up** under Authentication → Sign In / Providers. Andre brukere kan uansett ikke endre noe, men det holder listen ryddig.
+1. Create a new project on supabase.com.
+2. Open the **SQL Editor**, paste in the contents of [`supabase/setup.sql`](supabase/setup.sql) and run it.
+3. Go to **Authentication → Users → Add user** and create your user.
+4. Replace `YOUR-EMAIL-HERE` in step 6 of the SQL file with your email, and run only that part. This makes the user an admin.
+5. Recommended: turn off **Allow new users to sign up** under Authentication → Sign In / Providers. Other users cannot change anything anyway, but it keeps the list tidy.
 
-### 2. Publiser siden
+### 2. Publish the site
 
-1. Trykk **Fork** (eller **Use this template**) for å få din egen kopi.
-2. Gå til **Settings → Pages** og velg **GitHub Actions** som kilde.
-3. Gå til **Settings → Secrets and variables → Actions → Variables** og legg inn:
-   - `SUPABASE_URL`: prosjektadressen, for eksempel `https://abcd1234.supabase.co`
-   - `SUPABASE_KEY`: den offentlige nøkkelen (**publishable** eller **anon**) fra Project Settings → API
-4. Gå til **Actions**, velg **Publiser til GitHub Pages** og trykk **Run workflow**.
+1. Click **Fork** (or **Use this template**) to get your own copy.
+2. Go to **Settings → Pages** and choose **GitHub Actions** as the source.
+3. Go to **Settings → Secrets and variables → Actions → Variables** and add:
+   - `SUPABASE_URL`: the project URL, for example `https://abcd1234.supabase.co`
+   - `SUPABASE_KEY`: the public key (**publishable** or **anon**) from Project Settings → API
+4. Go to **Actions**, choose **Deploy to GitHub Pages** and click **Run workflow**.
 
-Siden ligger da på `https://<brukernavn>.github.io/<repo>/`. Logg inn og lag den første lenken.
+The site is now at `https://<username>.github.io/<repo>/`. Log in and create your first link.
 
-> Bruk aldri `secret`- eller `service_role`-nøkkelen. Den offentlige nøkkelen er laget for å ligge i nettsider, og reglene i `oppsett.sql` sørger for at den bare kan lese lenker og telle trykk.
+> Never use the `secret` or `service_role` key. The public key is made to be visible in websites, and the rules in `setup.sql` make sure it can only read links and count clicks.
 
-### 3. Valgfritt
+### 3. Optional
 
-- **Navn og fyll inn-knapper:** Endre `name` og `presets` i [`public/config.js`](public/config.js).
-- **Timevis sjekk:** Workflowen **Sjekk lenker** kjører hver time. Den publiserer på nytt når lenkene er endret, holder et gratis Supabase-prosjekt aktivt, og sender deg e-post hvis noe feiler. I en fork må du slå den på under Actions.
-- **Eget domene:** Settings → Pages → Custom domain.
+- **Language, name and fill-in buttons:** Change `language`, `name` and `presets` in [`public/config.js`](public/config.js).
+- **Hourly check:** The **Check links** workflow runs every hour. It deploys again when the links have changed, keeps a free Supabase project active, and GitHub emails you if something fails. In a fork you have to enable it under Actions.
+- **Custom domain:** Settings → Pages → Custom domain.
 
-## Kjøre lokalt
+## Running locally
 
 ```bash
 npm install
-npm run dev      # utviklingsserver
-npm test         # tester
-npm run build    # bygger til dist/
+npm run dev      # development server
+npm test         # tests
+npm run build    # builds to dist/
 ```
 
-Lokalt leses innstillingene fra `public/config.js`. Fyll inn `supabaseUrl` og `supabaseKey` der, men ikke commit dem hvis du heller bruker repo-variabler.
+Locally, the settings are read from `public/config.js`. Fill in `supabaseUrl` and `supabaseKey` there, but do not commit them if you would rather use repo variables.
 
-## Slik virker videresendingen
+## How the redirect works
 
 ```
-r.html?id=meny
-  ├─ spør Supabase (maks 1,5 sek) ──── svar → teller trykket → videre
-  └─ henter links.json samtidig ────── Supabase nede/treg → videre fra kopien
+r.html?id=menu
+  ├─ asks Supabase (1.5 s at most) ──── answer → counts the click → redirects
+  └─ fetches links.json meanwhile ───── Supabase down/slow → redirects from the copy
 ```
 
-`r.html` er ren HTML og JavaScript uten rammeverk, så den laster raskt på mobil.
+`r.html` is plain HTML and JavaScript without a framework, so it loads quickly on phones.
 
-## Lisens
+## Adding a language
+
+Translate the text in [`src/lib/i18n.tsx`](src/lib/i18n.tsx) and the `TEXT` object in [`public/r.html`](public/r.html). Pull requests are welcome.
+
+## License
 
 [MIT](LICENSE)

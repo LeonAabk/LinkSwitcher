@@ -1,6 +1,6 @@
-name: Publiser til GitHub Pages
+name: Deploy to GitHub Pages
 
-# Kjører ved push til main, for hånd, eller når «Sjekk lenker» ser at lenkene er endret.
+# Runs on push to main, by hand, or when “Check links” sees that the links have changed.
 on:
   push:
     branches: [main]
@@ -19,8 +19,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      # Valgfritt: sett disse under Settings → Secrets and variables → Actions → Variables.
-      # Ellers brukes verdiene i public/config.js.
+      # Optional: set these under Settings → Secrets and variables → Actions → Variables.
+      # Otherwise the values in public/config.js are used.
       SUPABASE_URL: ${{ vars.SUPABASE_URL }}
       SUPABASE_KEY: ${{ vars.SUPABASE_KEY }}
     steps:
@@ -33,24 +33,24 @@ jobs:
 
       - run: npm ci
 
-      - name: Tester
+      - name: Test
         run: npm test
 
-      - name: Bygg
+      - name: Build
         run: npm run build
 
-      - name: Skriv innstillinger
-        run: node scripts/skriv-config.mjs dist/config.js
+      - name: Write settings
+        run: node scripts/write-config.mjs dist/config.js
 
-      - name: Sett opp Pages
+      - name: Set up Pages
         id: pages
         uses: actions/configure-pages@v5
 
-      # Reservekopien gjør at lenkene virker selv om Supabase er nede.
-      # Feiler Supabase nå, beholdes kopien som allerede ligger ute.
-      - name: Lag reservekopi av lenkene
+      # The backup copy keeps the links working even if Supabase is down.
+      # If Supabase fails now, the copy that is already published is kept.
+      - name: Back up the links
         run: |
-          node scripts/eksporter-lenker.mjs dist/links.json \
+          node scripts/export-links.mjs dist/links.json \
             || curl -fsS "${{ steps.pages.outputs.base_url }}/links.json" -o dist/links.json \
             || echo "[]" > dist/links.json
 

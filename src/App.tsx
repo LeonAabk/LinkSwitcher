@@ -17,9 +17,10 @@ import {
   X,
 } from 'lucide-react';
 import { config, isConfigured, supabase } from './lib/config';
+import { t } from './lib/i18n';
 import { displayName, publicUrl, shortUrl, toId, toUrl, type Link } from './lib/links';
 
-// Logomerke: én inngang som kan sendes til to ulike steder.
+// Logo mark: one entry point that can lead to two different places.
 function Mark({ className = '' }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
@@ -45,7 +46,7 @@ function Presets({ onPick }: { onPick: (url: string) => void }) {
   if (config.presets.length === 0) return null;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-      <span className="text-subtle">Fyll inn:</span>
+      <span className="text-subtle">{t.fillIn}</span>
       {config.presets.map((p) => (
         <button key={p.label} type="button" onClick={() => onPick(p.url)} className="text-accent hover:underline cursor-pointer">
           {p.label}
@@ -55,21 +56,18 @@ function Presets({ onPick }: { onPick: (url: string) => void }) {
   );
 }
 
-// Vises når config.js ikke er fylt ut.
+// Shown when config.js has not been filled in.
 function SetupScreen() {
   return (
     <main className="min-h-screen bg-page text-ink flex items-center justify-center p-5">
       <div className="w-full max-w-lg">
         <p className="flex items-center gap-2 text-sm font-semibold"><Mark className="w-5 h-5 text-accent" />{config.name}</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Ikke satt opp ennå</h1>
-        <p className="mt-2 text-muted">LinkSwitcher trenger en Supabase-database. Det tar rundt fem minutter:</p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{t.setupTitle}</h1>
+        <p className="mt-2 text-muted">{t.setupIntro}</p>
         <ol className="mt-6 space-y-3 list-decimal pl-5 marker:text-subtle">
-          <li>Lag et gratis prosjekt på supabase.com.</li>
-          <li>Kjør <span className="font-mono text-sm">supabase/oppsett.sql</span> i SQL Editor.</li>
-          <li>Opprett brukeren din under Authentication → Users, og gjør den til admin (steg 6 i SQL-filen).</li>
-          <li>Lim inn prosjektadressen og den offentlige nøkkelen i <span className="font-mono text-sm">config.js</span>.</li>
+          {t.setupSteps.map((step, i) => <li key={i}>{step}</li>)}
         </ol>
-        <p className="mt-6 text-sm text-subtle">Mer hjelp står i README-filen i prosjektet.</p>
+        <p className="mt-6 text-sm text-subtle">{t.setupHelp}</p>
       </div>
     </main>
   );
@@ -92,7 +90,7 @@ function LoginScreen({ onToast }: { onToast: (msg: string) => void }) {
       setError(true);
     } else {
       setPassword('');
-      onToast('Logget inn');
+      onToast(t.loggedIn);
     }
   };
 
@@ -100,12 +98,12 @@ function LoginScreen({ onToast }: { onToast: (msg: string) => void }) {
     <main className="min-h-screen bg-page text-ink flex items-center justify-center p-5">
       <div className="w-full max-w-sm">
         <p className="flex items-center gap-2 text-sm font-semibold"><Mark className="w-5 h-5 text-accent" />{config.name}</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Logg inn</h1>
-        <p className="mt-2 text-muted">Bruk admin-kontoen din for å styre lenkene.</p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{t.login}</h1>
+        <p className="mt-2 text-muted">{t.loginIntro}</p>
 
         <form onSubmit={submit} className="mt-8 space-y-5">
           <div>
-            <label htmlFor="login-email" className={labelCls}>E-post</label>
+            <label htmlFor="login-email" className={labelCls}>{t.email}</label>
             <input
               id="login-email"
               type="email"
@@ -120,7 +118,7 @@ function LoginScreen({ onToast }: { onToast: (msg: string) => void }) {
             />
           </div>
           <div>
-            <label htmlFor="login-password" className={labelCls}>Passord</label>
+            <label htmlFor="login-password" className={labelCls}>{t.password}</label>
             <div className="relative">
               <input
                 id="login-password"
@@ -136,19 +134,19 @@ function LoginScreen({ onToast }: { onToast: (msg: string) => void }) {
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
                 className="absolute right-0 top-0 h-full w-11 flex items-center justify-center text-subtle hover:text-ink cursor-pointer"
-                aria-label={showPassword ? 'Skjul passord' : 'Vis passord'}
+                aria-label={showPassword ? t.hidePassword : t.showPassword}
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
-            {error && <p className="text-sm text-danger mt-2" role="alert">Feil e-post eller passord.</p>}
+            {error && <p className="text-sm text-danger mt-2" role="alert">{t.wrongLogin}</p>}
           </div>
           <button type="submit" disabled={busy} className={`${btnPrimary} w-full`}>
-            {busy ? 'Logger inn …' : 'Logg inn'}
+            {busy ? t.loggingIn : t.login}
           </button>
         </form>
 
-        <p className="mt-8 text-sm text-subtle">Lenkene og QR-kodene virker uten innlogging.</p>
+        <p className="mt-8 text-sm text-subtle">{t.loginNote}</p>
       </div>
     </main>
   );
@@ -172,7 +170,7 @@ function Dialog({ title, onClose, children }: { title: React.ReactNode; onClose:
       >
         <div className="flex items-center justify-between px-5 sm:px-6 h-14 border-b border-line">
           <h2 id="dialog-title" className="font-semibold min-w-0 truncate">{title}</h2>
-          <button onClick={onClose} className={`${btnGhost} w-11 sm:w-9 px-0`} aria-label="Lukk">
+          <button onClick={onClose} className={`${btnGhost} w-11 sm:w-9 px-0`} aria-label={t.close}>
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -211,7 +209,7 @@ export default function App() {
     window.setTimeout(() => setToast(null), 3500);
   }, []);
 
-  // Innlogging
+  // Auth
   useEffect(() => {
     if (!supabase) return;
     supabase.auth.getSession().then(({ data }) => {
@@ -236,7 +234,7 @@ export default function App() {
   useEffect(() => {
     if (!session) return;
     loadLinks();
-    // Hent ferske trykktall når du kommer tilbake til fanen etter en test.
+    // Refresh the click counts when you return to the tab after a test.
     const onFocus = () => loadLinks();
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
@@ -244,7 +242,7 @@ export default function App() {
 
   const qrLink = links.find((l) => l.id === qrId) || links[0] || null;
 
-  // QR-kode i PNG (for skjerm) og SVG (for trykk)
+  // QR code as PNG (for screens) and SVG (for printing)
   useEffect(() => {
     if (!qrLink) return;
     const url = publicUrl(qrLink.id);
@@ -257,7 +255,7 @@ export default function App() {
     const q = search.trim().toLowerCase();
     const list = links.filter((l) => !q || l.id.includes(q) || l.target_url.toLowerCase().includes(q));
     if (sortBy === 'clicks') return [...list].sort((a, b) => b.clicks - a.clicks);
-    if (sortBy === 'name') return [...list].sort((a, b) => a.id.localeCompare(b.id, 'nb'));
+    if (sortBy === 'name') return [...list].sort((a, b) => a.id.localeCompare(b.id));
     return list;
   }, [links, search, sortBy]);
 
@@ -272,15 +270,15 @@ export default function App() {
     if (!supabase) return;
     const id = toId(newId);
     const url = toUrl(newUrl);
-    if (!id) return showToast('Skriv inn en ID med bokstaver eller tall.');
-    if (idExists(id)) return showToast(`${id} finnes fra før. Bruk Endre for å bytte adresse.`);
+    if (!id) return showToast(t.invalidId);
+    if (idExists(id)) return showToast(t.idTakenUseEdit(id));
     setSaving(true);
     const { error } = await supabase.from('links').insert({ id, target_url: url });
     setSaving(false);
-    if (error) return showToast(`Fikk ikke lagret: ${error.message}`);
+    if (error) return showToast(t.saveFailed(error.message));
     setNewId('');
     setNewUrl('');
-    showToast(`La til ${id}`);
+    showToast(t.added(id));
     loadLinks();
   };
 
@@ -290,19 +288,19 @@ export default function App() {
       setCopiedId(id);
       window.setTimeout(() => setCopiedId(null), 2000);
     } catch {
-      showToast('Fikk ikke kopiert. Merk og kopier adressen selv.');
+      showToast(t.copyFailed);
     }
   };
 
   const deleteLink = async (id: string) => {
     if (!supabase) return false;
-    if (!confirm(`Slette ${id}? QR-koder og brikker med denne lenken slutter å virke.`)) return false;
+    if (!confirm(t.confirmDelete(id))) return false;
     const { error } = await supabase.from('links').delete().eq('id', id);
     if (error) {
-      showToast(`Fikk ikke slettet: ${error.message}`);
+      showToast(t.deleteFailed(error.message));
       return false;
     }
-    showToast(`Slettet ${id}`);
+    showToast(t.deleted(id));
     loadLinks();
     return true;
   };
@@ -319,15 +317,15 @@ export default function App() {
     if (!supabase || !editing) return;
     const id = toId(editId);
     const url = toUrl(editUrl);
-    if (!id) return showToast('Skriv inn en ID med bokstaver eller tall.');
-    if (id !== editing.id && idExists(id)) return showToast(`${id} finnes fra før.`);
+    if (!id) return showToast(t.invalidId);
+    if (id !== editing.id && idExists(id)) return showToast(t.idTaken(id));
     setSaving(true);
     const { error } = await supabase.from('links').update({ id, target_url: url }).eq('id', editing.id);
     setSaving(false);
-    if (error) return showToast(`Fikk ikke lagret: ${error.message}`);
+    if (error) return showToast(t.saveFailed(error.message));
     if (qrId === editing.id) setQrId(id);
     setEditing(null);
-    showToast(`Lagret ${id}`);
+    showToast(t.saved(id));
     loadLinks();
   };
 
@@ -353,8 +351,8 @@ export default function App() {
               <Mark className="w-5 h-5 text-accent shrink-0" />
               <span className="truncate">{config.name}</span>
             </span>
-            <nav className="flex items-center gap-1 h-14" aria-label="Hovedmeny">
-              {([['links', 'Lenker'], ['qr', 'QR-koder']] as const).map(([key, label]) => (
+            <nav className="flex items-center gap-1 h-14" aria-label={t.mainMenu}>
+              {([['links', t.links], ['qr', t.qrCodes]] as const).map(([key, label]) => (
                 <button
                   key={key}
                   onClick={() => setTab(key)}
@@ -368,9 +366,9 @@ export default function App() {
               ))}
             </nav>
           </div>
-          <button onClick={() => supabase?.auth.signOut()} className={btnGhost} title="Logg ut">
+          <button onClick={() => supabase?.auth.signOut()} className={btnGhost} title={t.logout}>
             <LogOut className="w-4 h-4" />
-            <span className="hidden sm:inline">Logg ut</span>
+            <span className="hidden sm:inline">{t.logout}</span>
           </button>
         </div>
       </header>
@@ -378,26 +376,26 @@ export default function App() {
       <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-8 sm:pt-10">
         {loadError && (
           <p className="mb-8 text-sm border-l-2 border-danger pl-3" role="alert">
-            Fikk ikke hentet lenkene. Sjekk at <span className="font-mono">supabase/oppsett.sql</span> er kjørt, og at brukeren din er admin.
+            {t.loadError}
           </p>
         )}
 
         {tab === 'links' && (
           <div className="space-y-10">
             <section>
-              <h1 className="text-2xl font-semibold tracking-tight">Lenker</h1>
+              <h1 className="text-2xl font-semibold tracking-tight">{t.links}</h1>
               <dl className="mt-4 flex flex-wrap gap-x-10 gap-y-4">
                 <div>
-                  <dt className="text-sm text-muted">Lenker</dt>
+                  <dt className="text-sm text-muted">{t.links}</dt>
                   <dd className="text-3xl font-semibold tabular-nums tracking-tight">{links.length}</dd>
                 </div>
                 <div>
-                  <dt className="text-sm text-muted">Trykk totalt</dt>
+                  <dt className="text-sm text-muted">{t.totalClicks}</dt>
                   <dd className="text-3xl font-semibold tabular-nums tracking-tight">{totalClicks}</dd>
                 </div>
                 {mostUsed && mostUsed.clicks > 0 && (
                   <div className="min-w-0">
-                    <dt className="text-sm text-muted">Mest brukt</dt>
+                    <dt className="text-sm text-muted">{t.mostUsed}</dt>
                     <dd className="text-3xl font-semibold tracking-tight truncate">
                       {displayName(mostUsed.id)} <span className="text-muted font-normal tabular-nums">{mostUsed.clicks}</span>
                     </dd>
@@ -407,9 +405,9 @@ export default function App() {
             </section>
 
             <section aria-labelledby="new-heading" className="border-t border-line pt-8">
-              <h2 id="new-heading" className="text-lg font-semibold">Ny lenke</h2>
+              <h2 id="new-heading" className="text-lg font-semibold">{t.newLink}</h2>
               <p className="mt-1 text-muted max-w-2xl">
-                ID-en blir en del av den faste adressen, for eksempel <span className="font-mono text-ink">r.html?id=meny</span>. Adressen den sender til kan du bytte når som helst.
+                {t.newLinkHelp}
               </p>
               <form onSubmit={addLink} className="mt-5 grid grid-cols-1 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto] gap-4 items-end">
                 <div>
@@ -417,15 +415,15 @@ export default function App() {
                   <input id="new-id" type="text" value={newId} onChange={(e) => setNewId(e.target.value)} autoCapitalize="none" autoCorrect="off" spellCheck={false} required className={`${inputCls} font-mono`} />
                 </div>
                 <div>
-                  <label htmlFor="new-url" className={labelCls}>Sender til</label>
+                  <label htmlFor="new-url" className={labelCls}>{t.sendsTo}</label>
                   <input id="new-url" type="text" inputMode="url" value={newUrl} onChange={(e) => setNewUrl(e.target.value)} placeholder="https://" autoCapitalize="none" spellCheck={false} required className={inputCls} />
                 </div>
                 <button type="submit" disabled={saving} className={btnPrimary}>
-                  <Plus className="w-4 h-4" /> Legg til
+                  <Plus className="w-4 h-4" /> {t.add}
                 </button>
                 <div className="md:col-span-3"><Presets onPick={setNewUrl} /></div>
                 {newId && toId(newId) !== newId.trim() && (
-                  <p className="md:col-span-3 text-sm text-muted">Lagres som <span className="font-mono text-ink">{toId(newId) || '…'}</span></p>
+                  <p className="md:col-span-3 text-sm text-muted">{t.savedAs} <span className="font-mono text-ink">{toId(newId) || '…'}</span></p>
                 )}
               </form>
             </section>
@@ -433,24 +431,24 @@ export default function App() {
             <section aria-labelledby="list-heading" className="border-t border-line pt-8">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                 <h2 id="list-heading" className="text-lg font-semibold">
-                  Alle lenker <span className="text-muted font-normal tabular-nums">{shown.length}</span>
+                  {t.allLinks} <span className="text-muted font-normal tabular-nums">{shown.length}</span>
                 </h2>
                 <div className="flex items-center gap-2 w-full sm:w-auto">
                   <div className="relative flex-1 sm:w-64">
                     <Search className="w-4 h-4 text-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Søk" aria-label="Søk i lenker" className={`${inputCls} pl-9`} />
+                    <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t.search} aria-label={t.searchLinks} className={`${inputCls} pl-9`} />
                   </div>
-                  <select value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} aria-label="Sorter" className={`${selectCls} shrink-0`}>
-                    <option value="recent">Nyeste</option>
-                    <option value="clicks">Flest trykk</option>
-                    <option value="name">A–Å</option>
+                  <select value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} aria-label={t.sort} className={`${selectCls} shrink-0`}>
+                    <option value="recent">{t.newest}</option>
+                    <option value="clicks">{t.mostClicks}</option>
+                    <option value="name">{t.alphabetical}</option>
                   </select>
                 </div>
               </div>
 
               {shown.length === 0 ? (
                 <p className="mt-6 py-10 text-center text-muted border border-dashed border-line rounded-lg">
-                  {search ? `Ingen lenker passer «${search}».` : 'Ingen lenker ennå. Legg til den første over.'}
+                  {search ? t.noMatch(search) : t.noLinks}
                 </p>
               ) : (
                 <>
@@ -462,7 +460,7 @@ export default function App() {
                             <span className="block font-medium truncate">{displayName(l.id)}</span>
                             <span className="block font-mono text-xs text-subtle truncate">{l.id}</span>
                           </span>
-                          <span className="text-sm text-muted tabular-nums shrink-0">{l.clicks} trykk</span>
+                          <span className="text-sm text-muted tabular-nums shrink-0">{t.clickCount(l.clicks)}</span>
                         </div>
                         <div className="mt-2 h-1 rounded-full bg-line overflow-hidden" aria-hidden="true">
                           <div className="h-full rounded-full bg-accent" style={{ width: share(l.clicks) }} />
@@ -471,10 +469,10 @@ export default function App() {
                           {shortUrl(l.target_url)}
                         </a>
                         <div className="mt-3 flex flex-wrap gap-2">
-                          <button onClick={() => openEdit(l)} className={btnSecondary}><Pencil className="w-4 h-4" /> Endre</button>
+                          <button onClick={() => openEdit(l)} className={btnSecondary}><Pencil className="w-4 h-4" /> {t.edit}</button>
                           <button onClick={() => copyLink(l.id)} className={btnSecondary}>
                             {copiedId === l.id ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                            {copiedId === l.id ? 'Kopiert' : 'Kopier lenke'}
+                            {copiedId === l.id ? t.copied : t.copyLink}
                           </button>
                           <button onClick={() => { setQrId(l.id); setTab('qr'); }} className={btnSecondary}><QrIcon className="w-4 h-4" /> QR</button>
                         </div>
@@ -486,10 +484,10 @@ export default function App() {
                     <table className="w-full text-sm">
                       <thead>
                         <tr className="border-b border-line text-left text-muted">
-                          <th scope="col" className="py-2.5 px-4 font-medium">Lenke</th>
-                          <th scope="col" className="py-2.5 px-4 font-medium">Sender til</th>
-                          <th scope="col" className="py-2.5 px-4 font-medium text-right">Trykk</th>
-                          <th scope="col" className="py-2.5 px-4"><span className="sr-only">Handlinger</span></th>
+                          <th scope="col" className="py-2.5 px-4 font-medium">{t.link}</th>
+                          <th scope="col" className="py-2.5 px-4 font-medium">{t.sendsTo}</th>
+                          <th scope="col" className="py-2.5 px-4 font-medium text-right">{t.clicks}</th>
+                          <th scope="col" className="py-2.5 px-4"><span className="sr-only">{t.actions}</span></th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-line">
@@ -513,11 +511,11 @@ export default function App() {
                               </div>
                             </td>
                             <td className="py-2 px-3 whitespace-nowrap text-right">
-                              <button onClick={() => openEdit(l)} className={btnGhost}>Endre</button>
-                              <button onClick={() => copyLink(l.id)} className={btnGhost}>{copiedId === l.id ? 'Kopiert' : 'Kopier lenke'}</button>
+                              <button onClick={() => openEdit(l)} className={btnGhost}>{t.edit}</button>
+                              <button onClick={() => copyLink(l.id)} className={btnGhost}>{copiedId === l.id ? t.copied : t.copyLink}</button>
                               <button onClick={() => { setQrId(l.id); setTab('qr'); }} className={btnGhost}>QR</button>
-                              <a href={publicUrl(l.id)} target="_blank" rel="noreferrer" className={btnGhost}>Test</a>
-                              <button onClick={() => deleteLink(l.id)} className={`${btnDanger} w-9 px-0`} aria-label={`Slett ${l.id}`} title="Slett">
+                              <a href={publicUrl(l.id)} target="_blank" rel="noreferrer" className={btnGhost}>{t.test}</a>
+                              <button onClick={() => deleteLink(l.id)} className={`${btnDanger} w-9 px-0`} aria-label={`${t.remove} ${l.id}`} title={t.remove}>
                                 <Trash2 className="w-4 h-4" />
                               </button>
                             </td>
@@ -536,12 +534,12 @@ export default function App() {
           <div>
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
               <div>
-                <h1 className="text-2xl font-semibold tracking-tight">QR-koder</h1>
-                <p className="mt-1 text-muted max-w-xl">Last ned QR-koden til trykk, eller kopier adressen du skriver til en NFC-brikke. Koden endres ikke når du bytter hvor lenken sender.</p>
+                <h1 className="text-2xl font-semibold tracking-tight">{t.qrCodes}</h1>
+                <p className="mt-1 text-muted max-w-xl">{t.qrIntro}</p>
               </div>
               {links.length > 0 && (
                 <div className="sm:w-64">
-                  <label htmlFor="qr-select" className={labelCls}>Lenke</label>
+                  <label htmlFor="qr-select" className={labelCls}>{t.link}</label>
                   <select id="qr-select" value={qrLink?.id || ''} onChange={(e) => setQrId(e.target.value)} className={`${selectCls} w-full font-mono`}>
                     {links.map((l) => <option key={l.id} value={l.id}>{l.id}</option>)}
                   </select>
@@ -552,52 +550,52 @@ export default function App() {
             {qrLink ? (
               <div className="mt-10 grid grid-cols-1 md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] gap-10 items-start">
                 <div className="bg-white rounded-lg border border-line p-4 w-full max-w-xs mx-auto md:mx-0">
-                  {qrPng && <img src={qrPng} alt={`QR-kode for ${qrLink.id}`} className="w-full aspect-square" />}
+                  {qrPng && <img src={qrPng} alt={t.qrAlt(qrLink.id)} className="w-full aspect-square" />}
                 </div>
                 <div className="space-y-8">
                   <div>
-                    <h2 className="text-sm font-medium text-muted">Fast adresse</h2>
+                    <h2 className="text-sm font-medium text-muted">{t.fixedAddress}</h2>
                     <p className="mt-1.5 font-mono text-sm break-all">{publicUrl(qrLink.id)}</p>
                     <button onClick={() => copyLink(qrLink.id)} className={`${btnSecondary} mt-3`}>
                       {copiedId === qrLink.id ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                      {copiedId === qrLink.id ? 'Kopiert' : 'Kopier adressen'}
+                      {copiedId === qrLink.id ? t.copied : t.copyAddress}
                     </button>
                   </div>
                   <div>
-                    <h2 className="text-sm font-medium text-muted">Sender til</h2>
+                    <h2 className="text-sm font-medium text-muted">{t.sendsTo}</h2>
                     <p className="mt-1.5 text-sm break-all">{qrLink.target_url}</p>
-                    <button onClick={() => openEdit(qrLink)} className={`${btnSecondary} mt-3`}><Pencil className="w-4 h-4" /> Endre</button>
+                    <button onClick={() => openEdit(qrLink)} className={`${btnSecondary} mt-3`}><Pencil className="w-4 h-4" /> {t.edit}</button>
                   </div>
                   <div className="border-t border-line pt-6 flex flex-wrap gap-2">
-                    {qrPng && <a href={qrPng} download={`qr-${qrLink.id}.png`} className={btnPrimary}><Download className="w-4 h-4" /> Last ned PNG</a>}
+                    {qrPng && <a href={qrPng} download={`qr-${qrLink.id}.png`} className={btnPrimary}><Download className="w-4 h-4" /> {t.downloadPng}</a>}
                     {qrSvg && (
                       <a href={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(qrSvg)}`} download={`qr-${qrLink.id}.svg`} className={btnSecondary}>
-                        <Download className="w-4 h-4" /> Last ned SVG
+                        <Download className="w-4 h-4" /> {t.downloadSvg}
                       </a>
                     )}
-                    <a href={publicUrl(qrLink.id)} target="_blank" rel="noreferrer" className={btnSecondary}><ExternalLink className="w-4 h-4" /> Test</a>
+                    <a href={publicUrl(qrLink.id)} target="_blank" rel="noreferrer" className={btnSecondary}><ExternalLink className="w-4 h-4" /> {t.test}</a>
                   </div>
-                  <p className="text-sm text-subtle -mt-4">SVG er best til trykk. En test telles som et trykk.</p>
+                  <p className="text-sm text-subtle -mt-4">{t.qrNote}</p>
                 </div>
               </div>
             ) : (
-              <p className="mt-10 py-10 text-center text-muted border border-dashed border-line rounded-lg">Ingen lenker ennå. Legg til en under «Lenker» først.</p>
+              <p className="mt-10 py-10 text-center text-muted border border-dashed border-line rounded-lg">{t.noLinksQr}</p>
             )}
           </div>
         )}
       </main>
 
       {editing && (
-        <Dialog title={<>Endre <span className="font-mono">{editing.id}</span></>} onClose={closeEdit}>
+        <Dialog title={<>{t.edit} <span className="font-mono">{editing.id}</span></>} onClose={closeEdit}>
           <form onSubmit={saveEdit} className="p-5 sm:p-6 space-y-5">
             <div>
-              <label htmlFor="edit-url" className={labelCls}>Sender til</label>
+              <label htmlFor="edit-url" className={labelCls}>{t.sendsTo}</label>
               <input id="edit-url" type="text" inputMode="url" value={editUrl} onChange={(e) => setEditUrl(e.target.value)} autoCapitalize="none" spellCheck={false} required autoFocus className={inputCls} />
               <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                 <Presets onPick={setEditUrl} />
                 {editUrl && (
                   <a href={toUrl(editUrl)} target="_blank" rel="noreferrer" className="text-sm text-accent hover:underline inline-flex items-center gap-1">
-                    Åpne adressen <ExternalLink className="w-3.5 h-3.5" />
+                    {t.openAddress} <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 )}
               </div>
@@ -607,20 +605,20 @@ export default function App() {
               <input id="edit-id" type="text" value={editId} onChange={(e) => setEditId(e.target.value)} autoCapitalize="none" autoCorrect="off" spellCheck={false} required className={`${inputCls} font-mono`} />
               {toId(editId) !== editing.id ? (
                 <p className="mt-2 text-sm border-l-2 border-warn pl-3">
-                  QR-koder og brikker med <span className="font-mono">{editing.id}</span> slutter å virke hvis du bytter ID. Trykktallene blir med.
+                  {t.idWarning(editing.id)}
                 </p>
               ) : (
-                <p className="mt-1.5 text-sm text-subtle">Bytt bare ID hvis lenken ikke er trykt eller skrevet til en brikke ennå.</p>
+                <p className="mt-1.5 text-sm text-subtle">{t.idHint}</p>
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2 pt-2">
               <button type="button" onClick={async () => { if (await deleteLink(editing.id)) closeEdit(); }} className={btnDanger}>
-                <Trash2 className="w-4 h-4" /> Slett
+                <Trash2 className="w-4 h-4" /> {t.remove}
               </button>
-              <a href={publicUrl(editing.id)} target="_blank" rel="noreferrer" className={btnGhost}>Test</a>
+              <a href={publicUrl(editing.id)} target="_blank" rel="noreferrer" className={btnGhost}>{t.test}</a>
               <span className="flex-1" />
-              <button type="button" onClick={closeEdit} className={btnGhost}>Avbryt</button>
-              <button type="submit" disabled={saving} className={btnPrimary}>{saving ? 'Lagrer …' : 'Lagre'}</button>
+              <button type="button" onClick={closeEdit} className={btnGhost}>{t.cancel}</button>
+              <button type="submit" disabled={saving} className={btnPrimary}>{saving ? t.saving : t.save}</button>
             </div>
           </form>
         </Dialog>

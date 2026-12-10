@@ -9,6 +9,7 @@ export interface Config {
   supabaseUrl: string;
   supabaseKey: string;
   name: string;
+  language: string;
   presets: Preset[];
 }
 
@@ -18,13 +19,14 @@ declare global {
   }
 }
 
-// Innstillingene kommer fra public/config.js, som lastes før appen.
+// The settings come from public/config.js, which loads before the app.
 export function readConfig(): Config {
   const raw = window.LINKSWITCHER || {};
   return {
     supabaseUrl: String(raw.supabaseUrl || '').trim().replace(/\/+$/, ''),
     supabaseKey: String(raw.supabaseKey || '').trim(),
     name: String(raw.name || 'LinkSwitcher'),
+    language: String(raw.language || 'en'),
     presets: Array.isArray(raw.presets) ? raw.presets.filter((p) => p && p.label && p.url) : [],
   };
 }

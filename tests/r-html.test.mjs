@@ -1,5 +1,5 @@
-// Tester videresendingen i public/r.html med falske nettverkssvar.
-// Kjør: npm test
+// Tests the redirect in public/r.html with fake network answers.
+// Run: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -8,15 +8,15 @@ import vm from 'node:vm';
 const html = readFileSync(new URL('../public/r.html', import.meta.url), 'utf8');
 const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join('\n');
 
-const DB = 'https://test-prosjekt.supabase.co';
-const RESERVE = [{ id: 'meny', target_url: 'https://reserve.example/meny' }];
-const CFG = { supabaseUrl: DB, supabaseKey: 'offentlig-testnokkel' };
+const DB = 'https://test-project.supabase.co';
+const BACKUP = [{ id: 'menu', target_url: 'https://backup.example/menu' }];
+const CFG = { supabaseUrl: DB, supabaseKey: 'public-test-key' };
 
 const json = (body, status = 200) => Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) });
 const hang = () => new Promise(() => {});
 
-// Kjører r.html med gitt ?id og falsk fetch. Gir hvor brukeren ble sendt og hvilke kall som ble gjort.
-async function run(id, { db, reserve = () => json(RESERVE), rpc, cfg = CFG }) {
+// Runs r.html with the given ?id and a fake fetch. Returns where the user was sent and which calls were made.
+async function run(id, { db, reserve = () => json(BACKUP), rpc, cfg = CFG }) {
   const calls = [];
   const els = {};
   const el = (name) => (els[name] ||= { style: {}, textContent: '', href: '' });
@@ -30,81 +30,94 @@ async function run(id, { db, reserve = () => json(RESERVE), rpc, cfg = CFG }) {
   };
   const ctx = {
     window: { LINKSWITCHER: cfg, location: { search: '?id=' + encodeURIComponent(id), hash: '', replace: (u) => { target = u; } } },
-    document: { getElementById: el, addEventListener: () => {} },
+    document: { documentElement: {}, getElementById: el, addEventListener: () => {} },
     fetch, URLSearchParams, AbortController, setTimeout, clearTimeout, Promise, JSON, Object, Array, String, Error, encodeURIComponent,
   };
   vm.createContext(ctx);
   vm.runInContext(script, ctx);
   await vm.runInContext('run()', ctx);
-  return { target, calls, error: els.error?.style.display === 'block', errorTitle: els['error-title']?.textContent };
+  return { target, calls, error: els.error?.style.display === 'block', errorTitle: els['error-title']?.textContent, loaderText: els['loader-text']?.textContent, lang: ctx.document.documentElement.lang };
 }
 
-test('databasen svarer: bruker den og teller trykket', async () => {
-  const r = await run('Meny', { db: () => json([{ id: 'meny', target_url: 'https://db.example/meny' }]) });
-  assert.equal(r.target, 'https://db.example/meny');
+test('database answers: uses it and counts the click', async () => {
+  const r = await run('Menu', { db: () => json([{ id: 'menu', target_url: 'https://db.example/menu' }]) });
+  assert.equal(r.target, 'https://db.example/menu');
   assert.ok(r.calls.some((u) => u.includes('count_click')));
-  assert.ok(r.calls.some((u) => u.endsWith('id=eq.meny')), 'ID skal gjøres om til små bokstaver');
+  assert.ok(r.calls.some((u) => u.endsWith('id=eq.menu')), 'the ID should be lowercased');
 });
 
-test('databasen nede (500): bruker reservekopien uten å telle', async () => {
-  const r = await run('meny', { db: () => json({}, 500) });
-  assert.equal(r.target, 'https://reserve.example/meny');
+test('database down (500): uses the backup without counting', async () => {
+  const r = await run('menu', { db: () => json({}, 500) });
+  assert.equal(r.target, 'https://backup.example/menu');
   assert.ok(!r.calls.some((u) => u.includes('count_click')));
 });
 
-test('nettverksfeil: bruker reservekopien', async () => {
-  const r = await run('meny', { db: () => Promise.reject(new TypeError('Failed to fetch')) });
-  assert.equal(r.target, 'https://reserve.example/meny');
+test('network error: uses the backup', async () => {
+  const r = await run('menu', { db: () => Promise.reject(new TypeError('Failed to fetch')) });
+  assert.equal(r.target, 'https://backup.example/menu');
 });
 
-test('databasen henger: bruker reservekopien etter tidsgrensen', async () => {
+test('database hangs: uses the backup after the time limit', async () => {
   const start = Date.now();
-  const r = await run('meny', { db: hang });
-  assert.equal(r.target, 'https://reserve.example/meny');
+  const r = await run('menu', { db: hang });
+  assert.equal(r.target, 'https://backup.example/menu');
   assert.ok(Date.now() - start < 2500);
 });
 
-test('databasen mangler lenken: reservekopien redder den', async () => {
-  const r = await run('meny', { db: () => json([]) });
-  assert.equal(r.target, 'https://reserve.example/meny');
+test('link missing from the database: the backup saves it', async () => {
+  const r = await run('menu', { db: () => json([]) });
+  assert.equal(r.target, 'https://backup.example/menu');
 });
 
-test('ukjent lenke begge steder: viser feil', async () => {
-  const r = await run('finnes-ikke', { db: () => json([]) });
+test('link unknown in both places: shows an error', async () => {
+  const r = await run('does-not-exist', { db: () => json([]) });
   assert.equal(r.target, null);
   assert.ok(r.error);
-  assert.equal(r.errorTitle, 'Denne lenken er ikke i bruk');
+  assert.equal(r.errorTitle, 'This link is not in use');
 });
 
-test('telling som henger forsinker maks 800 ms', async () => {
+test('a hanging click count delays by 800 ms at most', async () => {
   const start = Date.now();
-  const r = await run('meny', { db: () => json([{ id: 'meny', target_url: 'https://db.example/meny' }]), rpc: hang });
-  assert.equal(r.target, 'https://db.example/meny');
+  const r = await run('menu', { db: () => json([{ id: 'menu', target_url: 'https://db.example/menu' }]), rpc: hang });
+  assert.equal(r.target, 'https://db.example/menu');
   assert.ok(Date.now() - start < 1500);
 });
 
-test('adresse uten https:// får det lagt til', async () => {
-  const r = await run('meny', { db: () => json([{ id: 'meny', target_url: 'eksempel.no/meny' }]) });
-  assert.equal(r.target, 'https://eksempel.no/meny');
+test('an address without https:// gets it added', async () => {
+  const r = await run('menu', { db: () => json([{ id: 'menu', target_url: 'example.com/menu' }]) });
+  assert.equal(r.target, 'https://example.com/menu');
 });
 
-test('ikke satt opp: forklarer hva som mangler', async () => {
-  const r = await run('meny', { db: hang, reserve: () => json({}, 404), cfg: {} });
+test('not set up: explains what is missing', async () => {
+  const r = await run('menu', { db: hang, reserve: () => json({}, 404), cfg: {} });
   assert.equal(r.target, null);
-  assert.equal(r.errorTitle, 'Ikke satt opp ennå');
+  assert.equal(r.errorTitle, 'Not set up yet');
 });
 
-test('ikke satt opp, men reservekopi finnes: virker likevel', async () => {
-  const r = await run('meny', { db: hang, cfg: {} });
-  assert.equal(r.target, 'https://reserve.example/meny');
+test('not set up, but a backup exists: still works', async () => {
+  const r = await run('menu', { db: hang, cfg: {} });
+  assert.equal(r.target, 'https://backup.example/menu');
 });
 
-test('manglende ID gir egen feilmelding', async () => {
+test('a missing ID gives its own error message', async () => {
   const r = await run('', { db: () => json([]) });
-  assert.equal(r.errorTitle, 'Lenken mangler ID');
+  assert.equal(r.errorTitle, 'The link has no ID');
 });
 
-test('r.html laster ingen eksterne skript', () => {
+test("language: 'no' shows Norwegian text", async () => {
+  const r = await run('does-not-exist', { db: () => json([]), cfg: { ...CFG, language: 'no' } });
+  assert.equal(r.lang, 'no');
+  assert.equal(r.loaderText, 'Sender deg videre …');
+  assert.equal(r.errorTitle, 'Denne lenken er ikke i bruk');
+});
+
+test('an unknown language falls back to English', async () => {
+  const r = await run('does-not-exist', { db: () => json([]), cfg: { ...CFG, language: 'xx' } });
+  assert.equal(r.lang, 'en');
+  assert.equal(r.errorTitle, 'This link is not in use');
+});
+
+test('r.html loads no external scripts', () => {
   const srcs = [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(srcs, ['config.js']);
 });

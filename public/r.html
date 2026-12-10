@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="no">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex">
-  <title>Sender deg videre</title>
+  <title>Redirecting</title>
   <style>
     :root {
       color-scheme: light dark;
@@ -72,29 +72,72 @@
     .id { font-family: ui-monospace, "SF Mono", Consolas, monospace; color: var(--ink); }
     .done, .error { display: none; }
   </style>
-  <!-- Innstillinger (Supabase-adresse og offentlig nøkkel) -->
+  <!-- Settings (Supabase URL, public key and language) -->
   <script src="config.js"></script>
 </head>
 <body>
 
   <div id="loader" class="panel loader" aria-live="polite">
     <div class="spinner" aria-hidden="true"></div>
-    <p class="text">Sender deg videre …</p>
+    <p class="text" id="loader-text">Redirecting …</p>
   </div>
 
   <div id="done" class="panel done" aria-live="polite">
-    <h1>Siden åpnes nå</h1>
-    <p class="text">Åpnet den seg ikke? Trykk på knappen.</p>
-    <a id="open-link" href="#" class="btn">Åpne siden</a>
+    <h1 id="done-title">Opening the page</h1>
+    <p class="text" id="done-text">Did it not open? Use the button.</p>
+    <a id="open-link" href="#" class="btn">Open the page</a>
   </div>
 
   <div id="error" class="panel error" role="alert">
-    <h1 id="error-title">Denne lenken er ikke i bruk</h1>
-    <p class="text" id="error-text">Si gjerne fra til de som satte opp koden.</p>
+    <h1 id="error-title">This link is not in use</h1>
+    <p class="text" id="error-text">Please let the people who set up the code know.</p>
   </div>
 
   <script>
-    // Tidsgrenser: databasen får kort tid, så den som skanner aldri venter lenge.
+    // Text in every language. `language` in config.js picks one; English is the default.
+    var TEXT = {
+      en: {
+        loading: 'Redirecting …',
+        pageTitle: 'Redirecting',
+        doneTitle: 'Opening the page',
+        doneText: 'Did it not open? Use the button.',
+        open: 'Open the page',
+        missingIdTitle: 'The link has no ID',
+        missingIdText: 'The address should end with ?id=, for example r.html?id=menu.',
+        notSetUpTitle: 'Not set up yet',
+        notSetUpText: 'Add the Supabase URL and key in config.js.',
+        unknownTitle: 'This link is not in use',
+        unknownText: 'Please let the people who set up the code know.'
+      },
+      no: {
+        loading: 'Sender deg videre …',
+        pageTitle: 'Sender deg videre',
+        doneTitle: 'Siden åpnes nå',
+        doneText: 'Åpnet den seg ikke? Trykk på knappen.',
+        open: 'Åpne siden',
+        missingIdTitle: 'Lenken mangler ID',
+        missingIdText: 'Adressen skal slutte på ?id=, for eksempel r.html?id=meny.',
+        notSetUpTitle: 'Ikke satt opp ennå',
+        notSetUpText: 'Fyll inn Supabase-adressen og nøkkelen i config.js.',
+        unknownTitle: 'Denne lenken er ikke i bruk',
+        unknownText: 'Si gjerne fra til de som satte opp koden.'
+      }
+    };
+    var lang = (window.LINKSWITCHER || {}).language;
+    if (!TEXT[lang]) lang = 'en';
+    var t = TEXT[lang];
+
+    function applyLanguage() {
+      document.documentElement.lang = lang;
+      document.title = t.pageTitle;
+      document.getElementById('loader-text').textContent = t.loading;
+      document.getElementById('done-title').textContent = t.doneTitle;
+      document.getElementById('done-text').textContent = t.doneText;
+      document.getElementById('open-link').textContent = t.open;
+    }
+    applyLanguage();
+
+    // Time limits: the database gets little time, so whoever scans never waits long.
     var DB_TIMEOUT_MS = 1500;
     var RESERVE_TIMEOUT_MS = 5000;
     var CLICK_WAIT_MS = 800;
@@ -106,7 +149,7 @@
       return url && key ? { url: url, key: key } : null;
     }
 
-    // fetch med tidsgrense. Avvises ved feil eller tidsavbrudd.
+    // fetch with a time limit. Rejects on errors and timeouts.
     function fetchWithTimeout(url, options, ms) {
       var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
       var opts = Object.assign({}, options || {});
@@ -114,7 +157,7 @@
       return new Promise(function(resolve, reject) {
         var timer = setTimeout(function() {
           if (ctrl) ctrl.abort();
-          reject(new Error('Tidsavbrudd'));
+          reject(new Error('Timeout'));
         }, ms);
         fetch(url, opts).then(function(res) {
           clearTimeout(timer);
@@ -135,7 +178,7 @@
       return null;
     }
 
-    // Oppslag i Supabase. Gir { ok: true, item } når databasen svarte, ellers { ok: false }.
+    // Looks up the link in Supabase. Gives { ok: true, item } if the database answered, otherwise { ok: false }.
     function lookupDatabase(cfg, id) {
       if (!cfg) return Promise.resolve({ ok: false });
       var url = cfg.url + '/rest/v1/links?select=id,target_url&id=eq.' + encodeURIComponent(id);
@@ -151,7 +194,7 @@
       });
     }
 
-    // Reservekopi som publiseres sammen med siden (links.json).
+    // Backup copy published together with the site (links.json).
     function lookupReserve(id) {
       return fetchWithTimeout('links.json', { cache: 'no-cache' }, RESERVE_TIMEOUT_MS).then(function(res) {
         if (!res.ok) return null;
@@ -159,7 +202,7 @@
       }).catch(function() { return null; });
     }
 
-    // Teller ett trykk. keepalive gjør at forespørselen fullføres selv om siden byttes.
+    // Counts one click. keepalive lets the request finish even though the page changes.
     function countClick(cfg, id) {
       try {
         var request = fetch(cfg.url + '/rest/v1/rpc/count_click', {
@@ -205,7 +248,7 @@
       var id = String(raw || '').trim().toLowerCase();
 
       if (!id) {
-        showError('Lenken mangler ID', 'Adressen skal slutte på ?id=, for eksempel r.html?id=meny.');
+        showError(t.missingIdTitle, t.missingIdText);
         return;
       }
 
@@ -213,14 +256,14 @@
       var reservePromise = lookupReserve(id);
       var db = await lookupDatabase(cfg, id);
 
-      // Databasen svarte og kjenner lenken: bruk den, så endringer gjelder med en gang.
+      // The database answered and knows the link: use it, so changes apply right away.
       if (db.ok && db.item) {
         await countClick(cfg, db.item.id);
         go(db.item.target_url);
         return;
       }
 
-      // Databasen er nede, treg eller mangler lenken: bruk reservekopien.
+      // The database is down, slow or missing the link: use the backup copy.
       var reserve = await reservePromise;
       if (reserve) {
         if (db.ok) countClick(cfg, reserve.id);
@@ -229,10 +272,10 @@
       }
 
       if (!cfg && !db.ok) {
-        showError('Ikke satt opp ennå', 'Fyll inn Supabase-adressen og nøkkelen i config.js.');
+        showError(t.notSetUpTitle, t.notSetUpText);
         return;
       }
-      showError('Denne lenken er ikke i bruk', 'Si gjerne fra til de som satte opp koden.');
+      showError(t.unknownTitle, t.unknownText);
     }
 
     document.addEventListener('DOMContentLoaded', run);
